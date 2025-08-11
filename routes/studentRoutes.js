@@ -6,7 +6,7 @@ import {
   updateStudent,
   deleteStudent,
   downloadStudentData,
-  downloadDocument,
+
 } from '../controllers/studentController.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -61,14 +61,14 @@ const upload = multer({
 router.get('/', getStudents);
 router.post('/', upload.fields([
   { name: 'photo', maxCount: 1 },
-  { name: 'documents', maxCount: 10 },
+  { name: 'documents', maxCount: 1 },
 ]), createStudent);
 router.put('/:id', upload.fields([
   { name: 'photo', maxCount: 1 },
-  { name: 'documents', maxCount: 10 },
+  { name: 'documents', maxCount: 1 },
 ]), updateStudent);
 router.delete('/:id', deleteStudent);
 router.get('/:id/download', downloadStudentData);
-router.get('/:id/document/:docId', downloadDocument);
+
 
 export default router;

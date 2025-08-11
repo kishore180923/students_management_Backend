@@ -9,7 +9,7 @@ const documentSchema = new mongoose.Schema({
     type: String,
     required: true,
   }
-}, { _id: false }); // Prevents automatic _id creation for sub-documents
+}, { _id: false });
 
 const studentSchema = new mongoose.Schema({
   admissionNumber: {
@@ -58,7 +58,6 @@ const studentSchema = new mongoose.Schema({
   },
   guardianContact: {
     type: String,
-  
   },
   photo: {
     type: String,

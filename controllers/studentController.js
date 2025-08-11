@@ -4,6 +4,8 @@ import fs from 'fs/promises';
 import { config } from '../config/filePath.js';
 import archiver from 'archiver';
 import { validationResult } from 'express-validator';
+import PDFDocument from 'pdfkit';
+
 
 // ✅ GET all students
 export const getStudents = async (req, res) => {
@@ -171,6 +173,7 @@ export const deleteStudent = async (req, res) => {
 };
 
 // ✅ DOWNLOAD all student data + docs as ZIP
+// ✅ DOWNLOAD all student data + docs as ZIP (PDF instead) + PHOTO
 export const downloadStudentData = async (req, res) => {
   try {
     const { id } = req.params;
@@ -185,9 +188,54 @@ export const downloadStudentData = async (req, res) => {
     res.attachment(`${student.admissionNumber}_data.zip`);
     archive.pipe(res);
 
-    const studentData = JSON.stringify(student, null, 2);
-    archive.append(studentData, { name: `${student.admissionNumber}_details.json` });
+    // ✅ Generate PDF with student details + PHOTO
+    const pdfBuffer = await new Promise((resolve, reject) => {
+      const doc = new PDFDocument();
+      const buffers = [];
 
+      doc.on('data', buffers.push.bind(buffers));
+      doc.on('end', () => {
+        resolve(Buffer.concat(buffers));
+      });
+      doc.on('error', reject);
+
+      doc.fontSize(18).text('Student Details', { underline: true });
+      doc.moveDown();
+
+      // ✅ Add student photo if exists
+      if (student.photo) {
+        try {
+          // Ensure correct path (photo is stored as /uploads/... so adjust to local path)
+          const photoPath = path.join(process.cwd(), student.photo);
+          doc.image(photoPath, {
+            fit: [120, 120],
+            align: 'center',
+            valign: 'center'
+          });
+          doc.moveDown();
+        } catch (err) {
+          console.warn(`Photo not found: ${student.photo}`);
+        }
+      }
+
+      doc.fontSize(12).text(`Admission Number: ${student.admissionNumber}`);
+      doc.text(`Name: ${student.name}`);
+      doc.text(`Email: ${student.email}`);
+      doc.text(`Mobile Number: ${student.mobileNumber}`);
+      doc.text(`Department: ${student.department}`);
+      doc.text(`Year: ${student.year}`);
+      doc.text(`DOB: ${student.dob}`);
+      doc.text(`Gender: ${student.gender}`);
+      doc.text(`Address: ${student.address}`);
+      doc.text(`Guardian Contact: ${student.guardianContact}`);
+
+      doc.end();
+    });
+
+    // Add the generated PDF to the zip
+    archive.append(pdfBuffer, { name: `${student.admissionNumber}_details.pdf` });
+
+    // ✅ Add documents to the ZIP
     for (const doc of student.documents) {
       const filePath = doc.path;
       try {
@@ -204,28 +252,4 @@ export const downloadStudentData = async (req, res) => {
   }
 };
 
-// ✅ DOWNLOAD single document
-export const downloadDocument = async (req, res) => {
-  try {
-    const { id, docId } = req.params;
-    const student = await Student.findById(id);
-    if (!student) {
-      return res.status(404).json({ message: 'Student not found' });
-    }
 
-    const document = student.documents.id(docId);
-    if (!document) {
-      return res.status(404).json({ message: 'Document not found' });
-    }
-
-    const filePath = document.path;
-    try {
-      await fs.access(filePath);
-      res.download(filePath, document.name);
-    } catch {
-      return res.status(404).json({ message: 'File not found on disk' });
-    }
-  } catch (error) {
-    res.status(500).json({ message: 'Error while downloading document', error: error.message });
-  }
-};
